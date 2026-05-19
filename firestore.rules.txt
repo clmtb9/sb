@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── User items ────────────────────────────────────────────────────────
+    // Only authenticated users can read/write their own items.
+    match /users/{userId}/items/{itemId} {
+
+      allow read, write: if request.auth != null
+                         && request.auth.uid == userId;
+
+      // Validate item structure on create/update
+      allow create: if validItem(request.resource.data);
+      allow update: if validItem(request.resource.data);
+    }
+
+    // ── Helper functions ──────────────────────────────────────────────────
+    function validItem(data) {
+      return data.keys().hasAll(['id', 'type', 'title', 'userId', 'createdAt', 'updatedAt'])
+        && data.type in ['note', 'task', 'idea', 'project']
+        && data.title is string && data.title.size() <= 500
+        && data.userId == request.auth.uid
+        && data.priority in [1, 2, 3];
+    }
+  }
+}
